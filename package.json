@@ -1,0 +1,13 @@
+{
+  "name": "day-092-sports-day-scoreboard",
+  "version": "1.0.0",
+  "description": "학급 운동회 점수판 - 단일 HTML 웹앱",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "http-server": "^14.1.1"
+  }
+}

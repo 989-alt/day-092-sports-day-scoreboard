@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학급 운동회 점수판</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=Russo+One&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<style>
+  :root{
+    --bg: #0B0F1A;
+    --panel: #131A2B;
+    --panel2: #1A2338;
+    --primary: #2F80FF;
+    --neon: #00E5FF;
+    --cta: #F97316;
+    --gold: #FFD700;
+    --text: #E2E8F0;
+    --muted: #94A3B8;
+    --border: #2A3550;
+    --danger: #EF4444;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  html{ scroll-padding-top: 76px; scroll-padding-bottom: 100px; }
+  body{
+    background: radial-gradient(circle at 50% -10%, #16213b 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family:'Chakra Petch', sans-serif;
+    min-height:100vh;
+    padding-bottom: 90px;
+  }
+  h1,h2,h3, .score-num, .team-name{
+    font-family:'Russo One', sans-serif;
+  }
+  button{
+    font-family:'Chakra Petch', sans-serif;
+    cursor:pointer;
+    border:none;
+    border-radius:10px;
+  }
+  input, select{
+    font-family:'Chakra Petch', sans-serif;
+  }
+  a{color:var(--neon);}
+
+  /* Header */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 24px;
+    border-bottom:1px solid var(--border);
+    position:sticky; top:0; background:rgba(11,15,26,0.92); backdrop-filter:blur(6px);
+    z-index:30;
+  }
+  .logo{
+    font-family:'Russo One', sans-serif;
+    font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+    letter-spacing: 0.5px;
+    color: var(--text);
+  }
+  .logo .accent{ color: var(--neon); }
+  .header-actions{ display:flex; gap:10px; }
+  .icon-btn{
+    background: var(--panel2);
+    color: var(--text);
+    width:44px; height:44px;
+    display:flex; align-items:center; justify-content:center;
+    border:1px solid var(--border);
+    transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .icon-btn:hover{ box-shadow:0 0 12px var(--neon); transform:translateY(-1px); }
+  .icon-btn:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--neon); outline-offset:2px;
+  }
+
+  main{ max-width:1400px; margin:0 auto; padding: 24px; }
+
+  /* Team grid (scoreboard) */
+  #team-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap:18px;
+    margin-bottom: 28px;
+  }
+  .team-card{
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius:18px;
+    padding: 20px;
+    position:relative;
+    text-align:center;
+    transition: transform 250ms ease-out, box-shadow 250ms ease-out, border-color 250ms ease-out;
+  }
+  .team-card.rank-1{
+    border-color: var(--neon);
+    box-shadow: 0 0 24px rgba(0,229,255,0.45);
+    transform: scale(1.03);
+  }
+  .team-card .rank-badge{
+    display:inline-block;
+    background: var(--panel2);
+    color: var(--muted);
+    font-size:0.85rem;
+    padding:4px 12px;
+    border-radius:999px;
+    margin-bottom:10px;
+    border:1px solid var(--border);
+  }
+  .team-card.rank-1 .rank-badge{
+    background: var(--gold);
+    color:#1a1200;
+    border-color: var(--gold);
+    font-weight:700;
+  }
+  .team-color-bar{
+    height:8px; border-radius:6px; margin-bottom:14px;
+  }
+  .team-name{ font-size: clamp(1.1rem, 2vw, 1.6rem); margin:0 0 6px; word-break:break-word; }
+  .score-num{
+    font-size: clamp(2.4rem, 6vw, 4.2rem);
+    color: var(--text);
+    line-height:1;
+    margin:8px 0;
+  }
+  .score-num.pulse{ animation: pulseGlow 300ms ease-out; }
+  @keyframes pulseGlow{
+    0%{ transform:scale(1); text-shadow:0 0 0 rgba(0,229,255,0); }
+    50%{ transform:scale(1.15); text-shadow:0 0 18px var(--neon); }
+    100%{ transform:scale(1); text-shadow:0 0 0 rgba(0,229,255,0); }
+  }
+  .team-delete-btn{
+    position:absolute; top:10px; right:10px;
+    background:transparent; color:var(--muted);
+    width:30px; height:30px; border-radius:8px;
+    font-size:0.9rem;
+  }
+  .team-delete-btn:hover{ color: var(--danger); }
+
+  section.panel{
+    background: var(--panel);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:20px;
+    margin-bottom:20px;
+  }
+  section.panel h2{
+    margin-top:0;
+    font-size:1.15rem;
+    color: var(--neon);
+  }
+
+  .field-row{ display:flex; flex-wrap:wrap; gap:10px; align-items:end; margin-bottom:12px; }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:0.8rem; color: var(--muted); }
+  .field input[type="text"], .field input[type="number"], .field select{
+    background: var(--panel2);
+    border:1px solid var(--border);
+    color: var(--text);
+    padding:10px 12px;
+    border-radius:8px;
+    min-height:44px;
+    min-width:140px;
+  }
+  .field input[type="color"]{
+    width:48px; height:44px; border:1px solid var(--border); border-radius:8px; background:var(--panel2); padding:2px;
+  }
+  .btn{
+    min-height:44px; padding:0 18px; font-weight:600; font-size:0.95rem;
+    transition: transform 150ms ease-out, box-shadow 150ms ease-out, opacity 150ms ease-out;
+  }
+  .btn:hover{ transform:translateY(-1px); }
+  .btn-primary{ background: var(--primary); color:#fff; }
+  .btn-primary:hover{ box-shadow:0 0 14px var(--primary); }
+  .btn-cta{ background: var(--cta); color:#111; font-weight:700; }
+  .btn-cta:hover{ box-shadow:0 0 14px var(--cta); }
+  .btn-ghost{ background: var(--panel2); color:var(--text); border:1px solid var(--border); }
+  .btn-danger{ background: transparent; color:var(--danger); border:1px solid var(--danger); }
+  .btn-danger:hover{ background: rgba(239,68,68,0.12); }
+  .btn:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  .rank-pick{ display:flex; gap:8px; flex-wrap:wrap; }
+  .rank-pick button{
+    background: var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:8px 14px; border-radius:8px; font-weight:600;
+  }
+  .rank-pick button.active{ background: var(--gold); color:#1a1200; border-color:var(--gold); }
+
+  #team-pick-group, #record-team-list{ display:flex; gap:8px; flex-wrap:wrap; }
+  .team-pill{
+    padding:8px 14px; border-radius:999px; border:2px solid transparent;
+    color:#0B0F1A; font-weight:700; min-height:40px;
+  }
+  .team-pill.selected{ outline:3px solid var(--neon); outline-offset:2px; }
+
+  #record-list{ list-style:none; margin:0; padding:0; max-height:260px; overflow-y:auto; }
+  #record-list li{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 12px; border-bottom:1px solid var(--border); font-size:0.9rem;
+  }
+  #record-list li:last-child{ border-bottom:none; }
+  .record-del-btn{ background:transparent; color:var(--muted); width:32px; height:32px; border-radius:6px; }
+  .record-del-btn:hover{ color:var(--danger); }
+
+  .empty-msg{ color: var(--muted); font-size:0.9rem; padding:12px 0; text-align:center; }
+
+  /* Bottom control dock */
+  #control-dock{
+    position:fixed; left:0; right:0; bottom:0;
+    background: var(--panel);
+    border-top:1px solid var(--border);
+    z-index:20;
+  }
+  #dock-toggle{
+    width:100%; background:var(--panel2); color:var(--text);
+    padding:12px; border:none; border-radius:0;
+    font-weight:600; letter-spacing:0.5px;
+  }
+  #dock-body{
+    max-height:0; overflow:hidden; transition: max-height 250ms ease-out;
+    padding: 0 20px;
+  }
+  #dock-body.open{ max-height:70vh; overflow-y:auto; padding: 16px 20px 24px; }
+
+  /* Award overlay */
+  #award-overlay{
+    position:fixed; inset:0; z-index:50;
+    background: radial-gradient(circle at 50% 30%, rgba(47,128,255,0.25), rgba(11,15,26,0.97) 70%);
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    text-align:center; padding:24px;
+  }
+  #award-overlay.hidden{ display:none; }
+  #award-overlay canvas{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .award-trophy{ font-size:4rem; margin-bottom:8px; }
+  .award-title{ font-size: clamp(1rem,2.5vw,1.4rem); color:var(--muted); letter-spacing:2px; }
+  .award-team{ font-size: clamp(2.2rem,7vw,5rem); color:var(--gold); margin:10px 0; text-shadow:0 0 30px rgba(255,215,0,0.5); }
+  .award-score{ font-size: clamp(1.4rem,3vw,2rem); color:var(--text); margin-bottom:24px; }
+  .award-podium{ display:flex; gap:20px; justify-content:center; margin-bottom:24px; flex-wrap:wrap; }
+  .podium-item{ color:var(--muted); font-size:0.95rem; }
+  .podium-item b{ color:var(--text); }
+  #award-close-btn{ background:var(--panel2); color:var(--text); border:1px solid var(--border); padding:12px 26px; }
+
+  .visually-hidden{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+    clip:rect(0,0,0,0); white-space:nowrap; border:0;
+  }
+
+  @media (max-width: 767px){
+    #team-grid{ grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🏃 학급 <span class="accent">운동회</span> 점수판</div>
+  <div class="header-actions">
+    <button class="icon-btn" id="fullscreen-btn" data-testid="fullscreen-btn" aria-label="전체화면 전환" title="전체화면">⛶</button>
+    <button class="icon-btn" id="export-btn" data-testid="export-btn" aria-label="데이터 내보내기" title="내보내기">⭳</button>
+    <button class="icon-btn" id="import-trigger-btn" data-testid="import-trigger-btn" aria-label="데이터 가져오기" title="가져오기">⭱</button>
+    <input type="file" id="import-input" data-testid="import-input" accept="application/json" class="visually-hidden">
+  </div>
+</header>
+
+<main>
+  <section id="team-grid" data-testid="team-grid" aria-label="팀 점수판"></section>
+
+  <section class="panel" data-testid="record-panel">
+    <h2>⚡ 최근 획득 기록</h2>
+    <ul id="record-list" data-testid="record-list"></ul>
+    <div id="record-empty" class="empty-msg" data-testid="record-empty">아직 기록이 없어요. 종목에서 점수를 등록해보세요!</div>
+  </section>
+</main>
+
+<div id="control-dock">
+  <button id="dock-toggle" data-testid="dock-toggle" aria-expanded="false" aria-controls="dock-body">🎛 진행 도구 열기 / 닫기</button>
+  <div id="dock-body" data-testid="dock-body">
+
+    <section class="panel">
+      <h2>팀 관리</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="team-name-input">팀 이름</label>
+          <input type="text" id="team-name-input" data-testid="team-name-input" placeholder="예: 청팀">
+        </div>
+        <div class="field">
+          <label for="team-color-input">팀 색상</label>
+          <input type="color" id="team-color-input" data-testid="team-color-input" value="#2F80FF">
+        </div>
+        <button class="btn btn-primary" id="add-team-btn" data-testid="add-team-btn">+ 팀 추가</button>
+      </div>
+      <div id="team-manage-list" data-testid="team-manage-list"></div>
+    </section>
+
+    <section class="panel">
+      <h2>종목 관리</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="event-name-input">종목 이름</label>
+          <input type="text" id="event-name-input" data-testid="event-name-input" placeholder="예: 이어달리기">
+        </div>
+        <button class="btn btn-primary" id="add-event-btn" data-testid="add-event-btn">+ 종목 추가</button>
+      </div>
+      <div id="event-manage-list" data-testid="event-manage-list"></div>
+    </section>
+
+    <section class="panel">
+      <h2>점수 기록</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="record-event-select">종목 선택</label>
+          <select id="record-event-select" data-testid="record-event-select"></select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>팀 선택</label>
+        <div id="record-team-list" data-testid="record-team-list"></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>순위별 배점 (또는 아래 직접입력 사용)</label>
+        <div class="rank-pick" id="rank-pick" data-testid="rank-pick">
+          <button type="button" data-rank="1" data-points="10">🥇 1위 (10점)</button>
+          <button type="button" data-rank="2" data-points="7">🥈 2위 (7점)</button>
+          <button type="button" data-rank="3" data-points="5">🥉 3위 (5점)</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="record-points-input">직접 점수 입력</label>
+          <input type="number" id="record-points-input" data-testid="record-points-input" placeholder="예: 10">
+        </div>
+        <button class="btn btn-cta" id="add-record-btn" data-testid="add-record-btn">⚡ 점수 추가</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>운영</h2>
+      <div class="field-row">
+        <button class="btn btn-ghost" id="show-award-btn" data-testid="show-award-btn">🏆 시상식 보기</button>
+        <button class="btn btn-danger" id="reset-all-btn" data-testid="reset-all-btn">전체 초기화</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div id="award-overlay" class="hidden" data-testid="award-overlay">
+  <canvas id="confetti-canvas"></canvas>
+  <div class="award-trophy">🏆</div>
+  <div class="award-title">최종 우승팀</div>
+  <div class="award-team" id="award-team-name" data-testid="award-team-name">-</div>
+  <div class="award-score" id="award-team-score" data-testid="award-team-score">0점</div>
+  <div class="award-podium" id="award-podium" data-testid="award-podium"></div>
+  <button id="award-close-btn" data-testid="award-close-btn">닫기</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "sportsDayScoreboard.v1";
+  var MAX_TEAMS = 6;
+  var MIN_TEAMS = 0; // allow empty start, teacher adds teams
+  var DEFAULT_TEAM_COLORS = ["#2F80FF", "#F1F5F9", "#F97316", "#22C55E", "#A78BFA", "#F43F5E"];
+
+  var state = {
+    teams: [],
+    events: [],
+    records: []
+  };
+
+  var selectedRecordTeamId = null;
+  var selectedRankPoints = null;
+  var awardAutoStopTimer = null;
+  var confettiInterval = null;
+
+  function uid(prefix){
+    return prefix + "_" + Math.random().toString(36).slice(2, 10) + "_" + (uid._n = (uid._n||0)+1);
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.teams) && Array.isArray(parsed.events) && Array.isArray(parsed.records)){
+          state.teams = parsed.teams;
+          state.events = parsed.events;
+          state.records = parsed.records;
+        }
+      }
+    }catch(e){ /* ignore corrupt storage */ }
+  }
+
+  function saveState(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }catch(e){ /* storage full or unavailable, ignore */ }
+  }
+
+  function teamTotal(teamId){
+    return state.records
+      .filter(function(r){ return r.teamId === teamId; })
+      .reduce(function(sum, r){ return sum + r.points; }, 0);
+  }
+
+  function getRankedTeams(){
+    var withTotals = state.teams.map(function(t){
+      return Object.assign({}, t, { total: teamTotal(t.id) });
+    });
+    withTotals.sort(function(a,b){ return b.total - a.total; });
+    return withTotals;
+  }
+
+  function isLightColor(hex){
+    hex = (hex || "#000000").replace("#","");
+    if(hex.length === 3){ hex = hex.split("").map(function(c){return c+c;}).join(""); }
+    var r = parseInt(hex.substr(0,2),16) || 0;
+    var g = parseInt(hex.substr(2,2),16) || 0;
+    var b = parseInt(hex.substr(4,2),16) || 0;
+    var brightness = (r*299 + g*587 + b*114) / 1000;
+    return brightness > 150;
+  }
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+
+  /* ---------- Mutating operations (shared by UI + test helpers) ---------- */
+
+  function addTeam(overrides){
+    overrides = overrides || {};
+    if(state.teams.length >= MAX_TEAMS) return null;
+    var color = overrides.color || DEFAULT_TEAM_COLORS[state.teams.length % DEFAULT_TEAM_COLORS.length];
+    var team = {
+      id: overrides.id || uid("team"),
+      name: overrides.name && overrides.name.trim() ? overrides.name.trim() : ("팀" + (state.teams.length + 1)),
+      color: color
+    };
+    state.teams.push(team);
+    saveState();
+    render();
+    return team;
+  }
+
+  function deleteTeam(teamId){
+    state.teams = state.teams.filter(function(t){ return t.id !== teamId; });
+    state.records = state.records.filter(function(r){ return r.teamId !== teamId; });
+    if(selectedRecordTeamId === teamId) selectedRecordTeamId = null;
+    saveState();
+    render();
+  }
+
+  function addEvent(name){
+    var trimmed = (name || "").trim();
+    if(!trimmed) return null;
+    var ev = { id: uid("event"), name: trimmed };
+    state.events.push(ev);
+    saveState();
+    render();
+    return ev;
+  }
+
+  function deleteEvent(eventId){
+    state.events = state.events.filter(function(e){ return e.id !== eventId; });
+    state.records = state.records.filter(function(r){ return r.eventId !== eventId; });
+    saveState();
+    render();
+  }
+
+  function addRecord(eventId, teamId, points){
+    points = Number(points);
+    if(!eventId || !teamId || isNaN(points) || points === 0) return null;
+    var rec = {
+      id: uid("record"),
+      eventId: eventId,
+      teamId: teamId,
+      points: points,
+      timestamp: Date.now ? Date.now() : new Date().getTime()
+    };
+    state.records.unshift(rec);
+    saveState();
+    render();
+    pulseTeamScore(teamId);
+    return rec;
+  }
+
+  function deleteRecord(recordId){
+    state.records = state.records.filter(function(r){ return r.id !== recordId; });
+    saveState();
+    render();
+  }
+
+  function resetAll(){
+    state.teams = [];
+    state.events = [];
+    state.records = [];
+    selectedRecordTeamId = null;
+    selectedRankPoints = null;
+    saveState();
+    render();
+  }
+
+  function getStateSnapshot(){
+    return {
+      teams: getRankedTeams(),
+      events: state.events.slice(),
+      records: state.records.slice()
+    };
+  }
+
+  /* ---------- Rendering ---------- */
+
+  function pulseTeamScore(teamId){
+    var el = document.getElementById("score-num-" + teamId);
+    if(!el) return;
+    el.classList.remove("pulse");
+    void el.offsetWidth; // restart animation
+    el.classList.add("pulse");
+  }
+
+  function render(){
+    renderTeamGrid();
+    renderRecordList();
+    renderTeamManageList();
+    renderEventManageList();
+    renderRecordEventSelect();
+    renderRecordTeamPicker();
+    syncDockPadding();
+  }
+
+  function syncDockPadding(){
+    var dock = document.getElementById("control-dock");
+    if(!dock) return;
+    var h = dock.offsetHeight + 24;
+    document.body.style.paddingBottom = h + "px";
+    document.documentElement.style.scrollPaddingBottom = h + "px";
+  }
+
+  function renderTeamGrid(){
+    var grid = document.getElementById("team-grid");
+    var ranked = getRankedTeams();
+    if(ranked.length === 0){
+      grid.innerHTML = '<div class="empty-msg" data-testid="team-grid-empty">등록된 팀이 없어요. 아래 진행 도구에서 팀을 추가해보세요!</div>';
+      return;
+    }
+    grid.innerHTML = ranked.map(function(t, idx){
+      var isTop = idx === 0 && t.total > 0;
+      var textColor = isLightColor(t.color) ? "#0B0F1A" : "#F8FAFC";
+      return (
+        '<div class="team-card' + (isTop ? ' rank-1' : '') + '" data-testid="team-card-' + t.id + '">' +
+          '<button class="team-delete-btn" data-testid="team-delete-btn-' + t.id + '" data-action="delete-team" data-id="' + t.id + '" aria-label="' + escapeHtml(t.name) + ' 삭제">✕</button>' +
+          '<div class="rank-badge" data-testid="rank-badge-' + t.id + '">' + (idx+1) + '위</div>' +
+          '<div class="team-color-bar" style="background:' + t.color + '"></div>' +
+          '<div class="team-name" style="color:' + t.color + '">' + escapeHtml(t.name) + '</div>' +
+          '<div class="score-num" id="score-num-' + t.id + '" data-testid="team-score-' + t.id + '">' + t.total + '</div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  function renderRecordList(){
+    var list = document.getElementById("record-list");
+    var emptyMsg = document.getElementById("record-empty");
+    var sorted = state.records.slice().sort(function(a,b){ return b.timestamp - a.timestamp; });
+    if(sorted.length === 0){
+      list.innerHTML = "";
+      emptyMsg.style.display = "block";
+      return;
+    }
+    emptyMsg.style.display = "none";
+    list.innerHTML = sorted.map(function(r){
+      var team = state.teams.filter(function(t){ return t.id === r.teamId; })[0];
+      var ev = state.events.filter(function(e){ return e.id === r.eventId; })[0];
+      var teamName = team ? team.name : "(삭제된 팀)";
+      var eventName = ev ? ev.name : "(삭제된 종목)";
+      return (
+        '<li data-testid="record-item-' + r.id + '">' +
+          '<span>⚡ ' + escapeHtml(teamName) + ' +' + r.points + '점 (' + escapeHtml(eventName) + ')</span>' +
+          '<button class="record-del-btn" data-testid="record-delete-btn-' + r.id + '" data-action="delete-record" data-id="' + r.id + '" aria-label="기록 삭제">✕</button>' +
+        '</li>'
+      );
+    }).join("");
+  }
+
+  function renderTeamManageList(){
+    var wrap = document.getElementById("team-manage-list");
+    if(state.teams.length === 0){
+      wrap.innerHTML = '<div class="empty-msg">등록된 팀이 없습니다.</div>';
+      return;
+    }
+    wrap.innerHTML = state.teams.map(function(t){
+      return (
+        '<div class="field-row" data-testid="team-manage-row-' + t.id + '" style="align-items:center;">' +
+          '<span class="team-color-bar" style="width:16px;height:16px;display:inline-block;background:' + t.color + '"></span>' +
+          '<span>' + escapeHtml(t.name) + '</span>' +
+          '<button class="btn btn-danger" data-testid="team-manage-delete-' + t.id + '" data-action="delete-team" data-id="' + t.id + '">삭제</button>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  function renderEventManageList(){
+    var wrap = document.getElementById("event-manage-list");
+    if(state.events.length === 0){
+      wrap.innerHTML = '<div class="empty-msg">등록된 종목이 없습니다.</div>';
+      return;
+    }
+    wrap.innerHTML = state.events.map(function(e){
+      return (
+        '<div class="field-row" data-testid="event-manage-row-' + e.id + '" style="align-items:center;">' +
+          '<span>' + escapeHtml(e.name) + '</span>' +
+          '<button class="btn btn-danger" data-testid="event-manage-delete-' + e.id + '" data-action="delete-event" data-id="' + e.id + '">삭제</button>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  function renderRecordEventSelect(){
+    var sel = document.getElementById("record-event-select");
+    var prevValue = sel.value;
+    if(state.events.length === 0){
+      sel.innerHTML = '<option value="">종목을 먼저 추가하세요</option>';
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    sel.innerHTML = state.events.map(function(e){
+      return '<option value="' + e.id + '">' + escapeHtml(e.name) + '</option>';
+    }).join("");
+    if(state.events.some(function(e){ return e.id === prevValue; })){
+      sel.value = prevValue;
+    }
+  }
+
+  function renderRecordTeamPicker(){
+    var wrap = document.getElementById("record-team-list");
+    if(state.teams.length === 0){
+      wrap.innerHTML = '<div class="empty-msg">팀을 먼저 추가하세요.</div>';
+      return;
+    }
+    wrap.innerHTML = state.teams.map(function(t){
+      var selected = selectedRecordTeamId === t.id;
+      var textColor = isLightColor(t.color) ? "#0B0F1A" : "#F8FAFC";
+      return (
+        '<button type="button" class="team-pill' + (selected ? ' selected' : '') + '" ' +
+          'data-testid="record-team-pill-' + t.id + '" data-action="select-record-team" data-id="' + t.id + '" ' +
+          'style="background:' + t.color + ';color:' + textColor + '">' + escapeHtml(t.name) + '</button>'
+      );
+    }).join("");
+  }
+
+  /* ---------- Award overlay ---------- */
+
+  function stopConfetti(){
+    if(confettiInterval){
+      clearInterval(confettiInterval);
+      confettiInterval = null;
+    }
+    if(awardAutoStopTimer){
+      clearTimeout(awardAutoStopTimer);
+      awardAutoStopTimer = null;
+    }
+  }
+
+  function fireConfettiSafely(){
+    if(typeof window.confetti !== "function") return;
+    try{
+      var duration = 3200;
+      var end = (Date.now ? Date.now() : new Date().getTime()) + duration;
+      confettiInterval = setInterval(function(){
+        var now = Date.now ? Date.now() : new Date().getTime();
+        if(now > end){
+          clearInterval(confettiInterval);
+          confettiInterval = null;
+          return;
+        }
+        window.confetti({
+          particleCount: 4,
+          startVelocity: 25,
+          spread: 70,
+          origin: { x: Math.random(), y: Math.random() * 0.4 }
+        });
+      }, 200);
+    }catch(e){ /* confetti best-effort only */ }
+  }
+
+  function showAward(){
+    var ranked = getRankedTeams();
+    var overlay = document.getElementById("award-overlay");
+    var nameEl = document.getElementById("award-team-name");
+    var scoreEl = document.getElementById("award-team-score");
+    var podiumEl = document.getElementById("award-podium");
+
+    if(ranked.length === 0){
+      nameEl.textContent = "팀이 없습니다";
+      scoreEl.textContent = "";
+      podiumEl.innerHTML = "";
+    } else {
+      nameEl.textContent = ranked[0].name;
+      scoreEl.textContent = ranked[0].total + "점";
+      podiumEl.innerHTML = ranked.slice(1, 3).map(function(t, idx){
+        return '<div class="podium-item" data-testid="podium-item-' + t.id + '">' + (idx+2) + '위 · <b>' + escapeHtml(t.name) + '</b> (' + t.total + '점)</div>';
+      }).join("");
+    }
+
+    overlay.classList.remove("hidden");
+    stopConfetti();
+    fireConfettiSafely();
+    awardAutoStopTimer = setTimeout(stopConfetti, 5000);
+  }
+
+  function hideAward(){
+    document.getElementById("award-overlay").classList.add("hidden");
+    stopConfetti();
+  }
+
+  /* ---------- Import / export ---------- */
+
+  function exportData(){
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "sports-day-scoreboard-backup.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function importData(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var parsed = JSON.parse(String(reader.result));
+        if(parsed && Array.isArray(parsed.teams) && Array.isArray(parsed.events) && Array.isArray(parsed.records)){
+          state.teams = parsed.teams;
+          state.events = parsed.events;
+          state.records = parsed.records;
+          saveState();
+          render();
+        }
+      }catch(e){ /* ignore invalid file */ }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- Event wiring ---------- */
+
+  function wireEvents(){
+    document.getElementById("add-team-btn").addEventListener("click", function(){
+      var nameInput = document.getElementById("team-name-input");
+      var colorInput = document.getElementById("team-color-input");
+      addTeam({ name: nameInput.value, color: colorInput.value });
+      nameInput.value = "";
+    });
+
+    document.getElementById("add-event-btn").addEventListener("click", function(){
+      var input = document.getElementById("event-name-input");
+      addEvent(input.value);
+      input.value = "";
+    });
+
+    document.getElementById("add-record-btn").addEventListener("click", function(){
+      var eventId = document.getElementById("record-event-select").value;
+      var pointsInput = document.getElementById("record-points-input");
+      var points = pointsInput.value !== "" ? Number(pointsInput.value) : selectedRankPoints;
+      addRecord(eventId, selectedRecordTeamId, points);
+      pointsInput.value = "";
+      selectedRankPoints = null;
+      document.querySelectorAll("#rank-pick button").forEach(function(b){ b.classList.remove("active"); });
+    });
+
+    document.getElementById("rank-pick").addEventListener("click", function(e){
+      var btn = e.target.closest("button[data-points]");
+      if(!btn) return;
+      selectedRankPoints = Number(btn.getAttribute("data-points"));
+      document.getElementById("record-points-input").value = selectedRankPoints;
+      document.querySelectorAll("#rank-pick button").forEach(function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+    });
+
+    document.getElementById("record-team-list").addEventListener("click", function(e){
+      var btn = e.target.closest('[data-action="select-record-team"]');
+      if(!btn) return;
+      selectedRecordTeamId = btn.getAttribute("data-id");
+      renderRecordTeamPicker();
+    });
+
+    document.body.addEventListener("click", function(e){
+      var delTeam = e.target.closest('[data-action="delete-team"]');
+      if(delTeam){ deleteTeam(delTeam.getAttribute("data-id")); return; }
+      var delEvent = e.target.closest('[data-action="delete-event"]');
+      if(delEvent){ deleteEvent(delEvent.getAttribute("data-id")); return; }
+      var delRecord = e.target.closest('[data-action="delete-record"]');
+      if(delRecord){ deleteRecord(delRecord.getAttribute("data-id")); return; }
+    });
+
+    document.getElementById("show-award-btn").addEventListener("click", showAward);
+    document.getElementById("award-close-btn").addEventListener("click", hideAward);
+
+    document.getElementById("reset-all-btn").addEventListener("click", function(){
+      if(window.confirm("정말 모든 팀·종목·기록을 초기화할까요?")){
+        resetAll();
+      }
+    });
+
+    document.getElementById("dock-toggle").addEventListener("click", function(){
+      var body = document.getElementById("dock-body");
+      var isOpen = body.classList.toggle("open");
+      this.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      syncDockPadding();
+      setTimeout(syncDockPadding, 260);
+    });
+
+    window.addEventListener("resize", syncDockPadding);
+
+    document.getElementById("fullscreen-btn").addEventListener("click", function(){
+      try{
+        if(!document.fullscreenElement){
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      }catch(e){ /* fullscreen not supported in this context, ignore */ }
+    });
+
+    document.getElementById("export-btn").addEventListener("click", exportData);
+    document.getElementById("import-trigger-btn").addEventListener("click", function(){
+      document.getElementById("import-input").click();
+    });
+    document.getElementById("import-input").addEventListener("change", function(e){
+      var file = e.target.files && e.target.files[0];
+      if(file) importData(file);
+      e.target.value = "";
+    });
+  }
+
+  /* ---------- Test helpers ---------- */
+
+  window.__addTeam = addTeam;
+  window.__deleteTeam = deleteTeam;
+  window.__addEvent = addEvent;
+  window.__deleteEvent = deleteEvent;
+  window.__addRecord = addRecord;
+  window.__deleteRecord = deleteRecord;
+  window.__resetAll = resetAll;
+  window.__getState = getStateSnapshot;
+  window.__showAward = showAward;
+  window.__hideAward = hideAward;
+
+  /* ---------- Init ---------- */
+
+  document.addEventListener("DOMContentLoaded", function(){
+    loadState();
+    wireEvents();
+    render();
+  });
+})();
+</script>
+</body>
+</html>
